@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Spielhalle herunterladen</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,#4a2413,#120906 70%);color:#fff1dd;font:18px/1.5 "Segoe UI",sans-serif}main{width:min(34rem,92vw);padding:2rem 0}h1{font-size:2.6rem;margin:0 0 .4rem;color:#ffb547}button{position:relative;overflow:hidden;width:100%;margin:1.2rem 0 .6rem;padding:1.1rem;border:0;border-radius:.8rem;background:#ffb547;color:#2a1204;font:800 1.4rem "Segoe UI",sans-serif;cursor:pointer;box-shadow:0 .4rem 0 #b8681a}button:disabled{background:#3a2015;color:#fff1dd;box-shadow:none;cursor:default}button i{position:absolute;inset:0;background:#b8681a;transform-origin:0 0;transform:scaleX(0)}button span{position:relative}#s{min-height:1.6em}ol{padding-left:1.3rem;color:#ecd9c3}li{margin:.4rem 0}</style></head>
+<body><main><h1>Spielhalle</h1>Alle unsere Spiele an einem Ort. Einmal laden, Updates kommen danach von selbst.
+<button id="k"><i></i><span>Herunterladen (128 MB)</span></button><div id="s" role="status"></div>
+<ol><li>Oben klicken und warten, bis der Browser die Datei gespeichert hat. Warnt er vor der Datei, „Beibehalten“ wählen.</li><li>Die Datei doppelklicken. Warnt Windows, „Weitere Informationen“ und dann „Trotzdem ausführen“ wählen. Die Warnung kommt, weil wir kein gekauftes Zertifikat haben.</li><li>Automat aussuchen, installieren, spielen.</li></ol></main>
+<script>
+// Der Installer liegt in sieben Stuecken in unserer oeffentlichen Ablage. Hier werden sie zusammengesetzt und geprueft.
+const ORT = 'https://raw.githubusercontent.com/n0ahx4/spielhalle/1b56ca5eae7289e175245f60575911a769e728cf/teil-0', TEILE = 7, GROESSE = 127566126, SUMME = '71488b3f2f0749dd2bb02a1da5e262f12e554f726de8835e5559d415a0da6c42'
+const k = document.getElementById('k'), balken = k.firstElementChild, wort = k.lastElementChild, s = document.getElementById('s'), stuecke = []; let link
+async function teil(i) { // jedes Stueck bis zu fuenf Versuche
+  for (let v = 0; ; v++) try { const r = await fetch(ORT + i); if (!r.ok) throw new Error('Antwort ' + r.status); const l = r.body.getReader(), c = []; let n = 0; const davor = stuecke.reduce((a, b) => a + b.size, 0); for (;;) { const { done, value } = await l.read(); if (done) break; c.push(value); n += value.length; const p = (davor + n) / GROESSE; balken.style.transform = `scaleX(${p})`; wort.textContent = `Lädt ${Math.floor(p * 100)} %` } return new Blob(c) } catch (f) { if (v >= 4) throw f; s.textContent = 'Die Verbindung hakt, ich versuche es weiter.'; await new Promise(r => setTimeout(r, 1500 * (v + 1))); s.textContent = '' }
+}
+k.onclick = async () => {
+  if (link) return link.click(); k.disabled = true; s.textContent = ''
+  try {
+    while (stuecke.length < TEILE) stuecke.push(await teil(stuecke.length))
+    wort.textContent = 'Wird geprüft'; const datei = new Blob(stuecke, { type: 'application/octet-stream' }); let gut = datei.size === GROESSE
+    if (gut && crypto.subtle) gut = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await datei.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('') === SUMME
+    if (!gut) { stuecke.length = 0; throw new Error('Die Datei kam beschädigt an') }
+    link = document.createElement('a'); link.href = URL.createObjectURL(datei); link.download = 'Spielhalle-Setup.exe'; document.body.append(link); link.click(); wort.textContent = 'Noch einmal speichern'; s.textContent = 'Fertig. „Spielhalle-Setup.exe“ liegt in deinen Downloads.'
+  } catch (f) { wort.textContent = 'Noch einmal versuchen'; s.textContent = `Das hat nicht geklappt (${f.message}). Klick noch einmal, es geht dort weiter.` }
+  k.disabled = false
+}
+</script></body></html>
